@@ -31,7 +31,10 @@ button{font:inherit;font-size:9px;color:var(--ink);background:var(--btn);border:
 button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shell-edge)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .hint{font-size:7px;line-height:1.8;color:var(--note);text-align:center}
-#letterBtn{display:none}
+.day{font-size:8px;text-align:center;margin:0 0 8px}
+.nav{display:flex;gap:8px;margin-top:16px}
+.nav button:disabled{opacity:.35}
+.nav button:first-child,.nav button:last-child{flex:1}
 .overlay{position:fixed;inset:0;background:rgba(40,16,34,.7);display:none;align-items:center;justify-content:center;padding:24px;z-index:5}
 .overlay.on{display:flex}
 .card{background:#fff7fa;border:4px solid #4b3a48;border-radius:10px;padding:20px;max-width:320px;width:100%;font-size:9px;line-height:2;color:#3a2538;box-shadow:0 6px 0 #4b3a48}
@@ -44,6 +47,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 <div class="wrap">
   <div class="device">
     <div class="screen">
+      <div class="day" id="day"></div>
       <canvas id="c" width="280" height="200" aria-label="Peliharaan pixel"></canvas>
       <div class="say" id="say"></div>
       <div class="stat"><span>LAPAR</span><div class="track"><div class="fill" id="b1"></div></div></div>
@@ -56,7 +60,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
       <button id="sleep">Tidur</button>
     </div>
   </div>
-  <button id="letterBtn">Buka surat</button>
+  <button id="letterBtn">Surat</button>
   <div class="hint">Tap peliharaanmu buat dielus.<br>Bikin dia senang banget ya.</div>
 </div>
 
@@ -74,14 +78,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
     <h2 id="letterTo"></h2>
     <div id="letterText"></div>
     <div style="margin-top:12px" id="letterFrom"></div>
-    <button id="letterClose" style="margin-top:16px">Tutup</button>
+    <div class="nav"><button id="prevL" aria-label="Surat sebelumnya">&lt;</button><button id="letterClose" style="flex:2">Tutup</button><button id="nextL" aria-label="Surat berikutnya">&gt;</button></div>
   </div>
 </div>
 
 <script>
 // ====== Edit bagian ini buat personalisasi ======
-const LETTER_TO = "Buat kamu";
-const LETTER_TEXT = "Makasih ya udah jagain peliharaan kecil ini. Sebenernya aku bikin ini biar kamu senyum hari ini. Kalau kamu senyum, berarti berhasil.";
+// Satu surat per hari. Hari ke-8 dst. mengulang dari surat pertama.
+const LETTERS = [
+  "Selamat datang! Aku titip peliharaan kecil ini ke kamu. Jagain ya, dia gampang kangen. Semoga harimu menyenangkan.",
+  "Hari kedua! Kamu balik lagi, dan jujur aku seneng banget. Udah makan belum hari ini? Jangan sampai kalah sama peliharaanmu.",
+  "Katanya hal kecil yang rutin itu yang bikin betah. Mungkin kamu juga bikin hariku jadi lebih ringan tanpa kamu sadar.",
+  "Hari ini kamu lagi capek nggak? Kalau iya, istirahat dulu. Sama kayak peliharaanmu, tidur itu penting.",
+  "Aku suka cara kamu ketawa. Eh, kebetulan aja kepikiran. Lanjut ngurus peliharaannya ya!",
+  "Udah lima hari kamu jagain dia. Kayaknya dia makin sayang sama kamu. Aku juga sih... eh, maksudku peliharaannya.",
+  "Seminggu! Makasih udah mau luangin waktu buat hal kecil ini. Kalau boleh jujur, aku pengin ngobrol lebih banyak sama kamu."
+];
 const LETTER_FROM = "dari aku";
 // ================================================
 
@@ -106,8 +118,8 @@ const ZZ = ["xxx","..x",".x.","xxx"];
 const C = {o:"#5a3550",b:"#ffb3c7",k:"#3a2538",p:"#ff7a9c"};
 
 let st = { hunger:70, joy:60, energy:80, sleeping:false, name:"Mochi", unlocked:false };
-try { const s = JSON.parse(localStorage.getItem("pixelpet")||"null"); if (s) { st = Object.assign(st, s); st.sleeping = false; $("nameBox").classList.remove("on"); } } catch(e){}
-const save = () => { try { localStorage.setItem("pixelpet", JSON.stringify(st)); } catch(e){} };
+try { const s = JSON.parse(localStorage.getItem("pixelpet")||"null"); if (s) { st = Object.assign(st, s); st.wasSleeping = st.sleeping; st.sleeping = false; $("nameBox").classList.remove("on"); } } catch(e){}
+const save = () => { try { st.last = Date.now(); localStorage.setItem("pixelpet", JSON.stringify(st)); } catch(e){} };
 const clamp = v => Math.max(0, Math.min(100, v));
 let parts = [], f = 0, tick = 0, msg = "", msgT = 0;
 
@@ -161,8 +173,6 @@ function render(){
   $("b3").style.width = st.energy + "%";
   $("say").textContent = status();
   $("sleep").textContent = st.sleeping ? "Bangun" : "Tidur";
-  if (st.joy >= 95 && !st.unlocked){ st.unlocked = true; openLetter(); }
-  $("letterBtn").style.display = st.unlocked ? "block" : "none";
   save();
 }
 function hearts(n){ for(let i=0;i<n;i++) parts.push({t:"heart",x:8+Math.random()*10,y:6+Math.random()*3,l:10}); }
@@ -173,13 +183,34 @@ $("play").onclick = () => { if (st.sleeping){ say("Shh, " + st.name + " lagi tid
 $("sleep").onclick = () => { st.sleeping = !st.sleeping; say(st.sleeping ? "Met bobo..." : "Hoaam, udah bangun."); };
 cv.onclick = () => { if (st.sleeping){ say("Zzz..."); return; } st.joy = clamp(st.joy+3); hearts(2); say(st.name + " suka dielus."); };
 
-function openLetter(){ $("letterTo").textContent = LETTER_TO; $("letterText").textContent = LETTER_TEXT; $("letterFrom").textContent = "- " + LETTER_FROM; $("letterBox").classList.add("on"); }
-$("letterBtn").onclick = openLetter;
+function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function dayNum(){ const a = new Date(); a.setHours(0,0,0,0); const b = new Date(st.born + "T00:00:00"); return Math.max(1, Math.round((a - b) / 86400000) + 1); }
+function showLetter(n){
+  const max = dayNum();
+  const v = Math.max(1, Math.min(n, max));
+  $("letterTo").textContent = "Surat hari ke-" + v;
+  $("letterText").textContent = LETTERS[(v-1) % LETTERS.length];
+  $("letterFrom").textContent = "- " + LETTER_FROM;
+  $("letterBox").dataset.day = v;
+  $("prevL").disabled = v <= 1;
+  $("nextL").disabled = v >= max;
+  $("letterBox").classList.add("on");
+}
+function checkDay(){
+  if (!st.born || $("nameBox").classList.contains("on")) return;
+  const d = dayNum();
+  $("day").textContent = "Hari ke-" + d;
+  if (d > (st.readDay || 0)){ st.readDay = d; save(); showLetter(d); }
+}
+$("letterBtn").onclick = () => { if (st.born) showLetter(dayNum()); };
+$("prevL").onclick = () => showLetter(+$("letterBox").dataset.day - 1);
+$("nextL").onclick = () => showLetter(+$("letterBox").dataset.day + 1);
 $("letterClose").onclick = () => $("letterBox").classList.remove("on");
-$("nameGo").onclick = () => { st.name = $("nameIn").value.trim() || "Mochi"; $("nameBox").classList.remove("on"); render(); };
+$("nameGo").onclick = () => { st.name = $("nameIn").value.trim() || "Mochi"; $("nameBox").classList.remove("on"); st.born = today(); render(); checkDay(); };
 $("nameIn").addEventListener("keydown", e => { if (e.key==="Enter") $("nameGo").click(); });
 
 setInterval(() => {
+  if (document.hidden) return;
   f++; tick++;
   parts.forEach(p => { if (p.t==="heart") p.y -= 0.5; else { p.y += 1; if (p.y >= 9){ p.l = 0; hearts(2); } } p.l--; });
   parts = parts.filter(p => p.l > 0 && p.y > -4);
@@ -191,7 +222,22 @@ setInterval(() => {
   }
   draw();
 }, 250);
+
+// Status turun walau halaman ditutup (maks. 8 jam, tidak pernah sampai nol)
+function applyAway(slept){
+  const mins = Math.min((Date.now() - (st.last || Date.now())) / 60000, 480);
+  if (mins < 5) return;
+  const h = mins / 60;
+  if (slept){ st.energy = clamp(st.energy + h*20); st.hunger = Math.max(15, st.hunger - h*3); }
+  else { st.hunger = Math.max(15, st.hunger - h*6); st.joy = Math.max(10, st.joy - h*5); st.energy = Math.max(15, st.energy - h*3); }
+  st.sleeping = false;
+  say(st.hunger < 30 ? "Perut " + st.name + " keroncongan nungguin kamu." : (h >= 1 ? "Kamu ke mana aja? " + st.name + " kangen." : st.name + " nungguin kamu dari tadi."));
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); else { applyAway(st.sleeping); checkDay(); } });
+if (!st.born && !$("nameBox").classList.contains("on")) st.born = today();
+applyAway(st.wasSleeping);
 render(); draw();
+checkDay();
 </script>
 </body>
 </html>
