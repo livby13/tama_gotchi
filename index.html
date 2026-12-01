@@ -94,7 +94,7 @@ const LETTERS = [
   "Udah lima hari kamu jagain dia. Kayaknya dia makin sayang sama kamu. Aku juga sih... eh, maksudku peliharaannya.",
   "Seminggu! Makasih udah mau luangin waktu buat hal kecil ini. Kalau boleh jujur, aku pengin ngobrol lebih banyak sama kamu."
 ];
-const LETTER_FROM = "dari aku";
+const LETTER_FROM = "dari feby";
 // ================================================
 
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
@@ -178,8 +178,8 @@ function render(){
 function hearts(n){ for(let i=0;i<n;i++) parts.push({t:"heart",x:8+Math.random()*10,y:6+Math.random()*3,l:10}); }
 
 function wake(){ if (st.sleeping){ st.sleeping = false; } }
-$("feed").onclick = () => { wake(); st.hunger = clamp(st.hunger+25); st.joy = clamp(st.joy+4); parts.push({t:"food",x:13,y:0,l:99}); say("Nyam nyam! Enak banget."); };
-$("play").onclick = () => { if (st.sleeping){ say("Shh, " + st.name + " lagi tidur."); return; } if (st.energy < 10){ say("Terlalu capek buat main."); return; } st.joy = clamp(st.joy+20); st.energy = clamp(st.energy-8); st.hunger = clamp(st.hunger-4); hearts(3); say("Yeay, main! Seru banget!"); };
+$("feed").onclick = () => { wake(); st.hunger = clamp(st.hunger+5); st.joy = clamp(st.joy+4); parts.push({t:"food",x:13,y:0,l:99}); say("Nyam nyam! Enak banget."); };
+$("play").onclick = () => { if (st.sleeping){ say("Shh, " + st.name + " lagi tidur."); return; } if (st.energy < 10){ say("Terlalu capek buat main."); return; } st.joy = clamp(st.joy+5); st.energy = clamp(st.energy-5); st.hunger = clamp(st.hunger-3); hearts(3); say("Yeay, main! Seru banget!"); };
 $("sleep").onclick = () => { st.sleeping = !st.sleeping; say(st.sleeping ? "Met bobo..." : "Hoaam, udah bangun."); };
 cv.onclick = () => { if (st.sleeping){ say("Zzz..."); return; } st.joy = clamp(st.joy+3); hearts(2); say(st.name + " suka dielus."); };
 
