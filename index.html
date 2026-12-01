@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Pet</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffe1ea;--shell:#ff8fb1;--shell-edge:#d9577f;--ink:#3a2538;--btn:#fff7fa;--bar:#e8668f;--track:#d6d1a2;--note:#7a4a63;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#2a1626;--shell:#c75b83;--shell-edge:#8f3558;--ink:#3a2538;--btn:#ffe9f0;--note:#f2b9cf;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#2a1626;--shell:#c75b83;--shell-edge:#8f3558;--ink:#3a2538;--btn:#ffe9f0;--note:#f2b9cf;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);font-family:"Press Start 2P",ui-monospace,Menlo,monospace;color:var(--ink);display:flex;justify-content:center;padding:20px 12px 28px;image-rendering:pixelated}
+.wrap{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.device{width:100%;background:var(--shell);border:4px solid var(--shell-edge);border-radius:48% 48% 44% 44% / 38% 38% 62% 62%;padding:44px 22px 34px;box-shadow:0 8px 0 var(--shell-edge)}
+.screen{background:#f3f0cf;border:4px solid #4b3a48;border-radius:8px;padding:10px;box-shadow:inset 0 0 0 3px #d8d4a6}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:pointer}
+.say{font-size:8px;line-height:1.7;min-height:28px;margin:8px 0 6px;text-align:center}
+.stat{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font-size:7px;margin:5px 0}
+.track{height:10px;background:var(--track);border:2px solid #4b3a48}
+.fill{height:100%;background:var(--bar);width:50%;transition:width .3s steps(6)}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+button{font:inherit;font-size:9px;color:var(--ink);background:var(--btn);border:3px solid var(--shell-edge);border-radius:10px;padding:12px 4px;box-shadow:0 4px 0 var(--shell-edge);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shell-edge)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hint{font-size:7px;line-height:1.8;color:var(--note);text-align:center}
+#letterBtn{display:none}
+.overlay{position:fixed;inset:0;background:rgba(40,16,34,.7);display:none;align-items:center;justify-content:center;padding:24px;z-index:5}
+.overlay.on{display:flex}
+.card{background:#fff7fa;border:4px solid #4b3a48;border-radius:10px;padding:20px;max-width:320px;width:100%;font-size:9px;line-height:2;color:#3a2538;box-shadow:0 6px 0 #4b3a48}
+.card h2{font-size:11px;margin:0 0 12px}
+.card input{font:inherit;font-size:10px;width:100%;padding:10px;border:3px solid #4b3a48;border-radius:6px;margin:10px 0 14px;background:#fff;color:#3a2538}
+.card button{width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="device">
+    <div class="screen">
+      <canvas id="c" width="280" height="200" aria-label="Peliharaan pixel"></canvas>
+      <div class="say" id="say"></div>
+      <div class="stat"><span>LAPAR</span><div class="track"><div class="fill" id="b1"></div></div></div>
+      <div class="stat"><span>SENANG</span><div class="track"><div class="fill" id="b2"></div></div></div>
+      <div class="stat"><span>ENERGI</span><div class="track"><div class="fill" id="b3"></div></div></div>
+    </div>
+    <div class="btns">
+      <button id="feed">Makan</button>
+      <button id="play">Main</button>
+      <button id="sleep">Tidur</button>
+    </div>
+  </div>
+  <button id="letterBtn">Buka surat</button>
+  <div class="hint">Tap peliharaanmu buat dielus.<br>Bikin dia senang banget ya.</div>
+</div>
+
+<div class="overlay on" id="nameBox">
+  <div class="card">
+    <h2>Halo!</h2>
+    <div>Ada telur kecil yang baru menetas. Mau kasih nama apa?</div>
+    <input id="nameIn" maxlength="10" placeholder="Mochi" autocomplete="off">
+    <button id="nameGo">Mulai</button>
+  </div>
+</div>
+
+<div class="overlay" id="letterBox">
+  <div class="card">
+    <h2 id="letterTo"></h2>
+    <div id="letterText"></div>
+    <div style="margin-top:12px" id="letterFrom"></div>
+    <button id="letterClose" style="margin-top:16px">Tutup</button>
+  </div>
+</div>
+
+<script>
+// ====== Edit bagian ini buat personalisasi ======
+const LETTER_TO = "Buat kamu";
+const LETTER_TEXT = "Makasih ya udah jagain peliharaan kecil ini. Sebenernya aku bikin ini biar kamu senyum hari ini. Kalau kamu senyum, berarti berhasil.";
+const LETTER_FROM = "dari aku";
+// ================================================
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const S = 10, $ = id => document.getElementById(id);
+const BODY = [
+"..oo......oo..",
+".obbo....obbo.",
+".obbboooobbbo.",
+"obbbbbbbbbbbbo",
+"obbbbbbbbbbbbo",
+"obbbbbbbbbbbbo",
+"obbbbbbbbbbbbo",
+"obbbbbbbbbbbbo",
+".obbbbbbbbbbo.",
+".obbbbbbbbbbo.",
+"..oooooooooo.."
+];
+const HEART = [".x.x.","xxxxx","xxxxx",".xxx.","..x.."];
+const FOOD = [".x.","xxx","xxx",".x."];
+const ZZ = ["xxx","..x",".x.","xxx"];
+const C = {o:"#5a3550",b:"#ffb3c7",k:"#3a2538",p:"#ff7a9c"};
+
+let st = { hunger:70, joy:60, energy:80, sleeping:false, name:"Mochi", unlocked:false };
+try { const s = JSON.parse(localStorage.getItem("pixelpet")||"null"); if (s) { st = Object.assign(st, s); st.sleeping = false; $("nameBox").classList.remove("on"); } } catch(e){}
+const save = () => { try { localStorage.setItem("pixelpet", JSON.stringify(st)); } catch(e){} };
+const clamp = v => Math.max(0, Math.min(100, v));
+let parts = [], f = 0, tick = 0, msg = "", msgT = 0;
+
+function px(x,y,c){ ctx.fillStyle = c; ctx.fillRect(Math.round(x)*S, Math.round(y)*S, S, S); }
+function spr(rows,x,y,c){ rows.forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch==="x") px(x+i,y+j,c); })); }
+
+function mood(){
+  if (st.sleeping || st.energy < 20) return "sleepy";
+  if (st.hunger < 30) return "sad";
+  if (st.joy >= 60) return "happy";
+  return "normal";
+}
+
+function draw(){
+  ctx.clearRect(0,0,280,200);
+  for (let x=0;x<28;x+=2) px(x,17,"#c9c38f");
+  const ox = 7, m = mood();
+  const oy = 5 + (st.sleeping ? 0 : (f%2)) ;
+  BODY.forEach((r,j)=>[...r].forEach((ch,i)=>{ if(ch!=="."){ px(ox+i,oy+j,C[ch]); } }));
+  [[2,6],[3,6],[10,6],[11,6]].forEach(([x,y])=>px(ox+x,oy+y,C.p));
+  const E = [4,9];
+  E.forEach(x=>{
+    if (m==="happy"){ px(ox+x,oy+4,C.k); px(ox+x-1,oy+5,C.k); px(ox+x+1,oy+5,C.k); }
+    else if (m==="sleepy"){ px(ox+x-1,oy+5,C.k); px(ox+x,oy+5,C.k); }
+    else { px(ox+x,oy+4,C.k); px(ox+x,oy+5,C.k); }
+  });
+  if (m==="happy"){ [[6,6],[7,6],[6,7],[7,7]].forEach(([x,y])=>px(ox+x,oy+y,x===6&&y===7||x===7&&y===7?C.p:C.k)); }
+  else if (m==="sad"){ [[6,6],[7,6],[5,7],[8,7]].forEach(([x,y])=>px(ox+x,oy+y,C.k)); }
+  else { [[5,6],[8,6],[6,7],[7,7]].forEach(([x,y])=>px(ox+x,oy+y,C.k)); }
+  if (m==="sleepy" && st.sleeping && f%4<2) spr(ZZ, ox+12, oy-3, "#7a6a9a");
+  parts.forEach(p=>{
+    if (p.t==="heart") spr(HEART,p.x,p.y,"#ff4f7b");
+    else spr(FOOD,p.x,p.y,"#e8a23a");
+  });
+}
+
+function say(t){ msg = t; msgT = 14; render(); }
+function status(){
+  const n = st.name;
+  if (msgT > 0) return msg;
+  if (st.sleeping) return n + " lagi bobo... Zzz";
+  if (st.hunger < 30) return "Perut " + n + " bunyi. Mau makan.";
+  if (st.energy < 20) return n + " ngantuk banget.";
+  if (st.joy >= 80) return n + " seneng banget hari ini!";
+  if (st.joy < 30) return n + " kesepian. Ajak main yuk.";
+  return n + " lagi santai.";
+}
+function render(){
+  $("b1").style.width = st.hunger + "%";
+  $("b2").style.width = st.joy + "%";
+  $("b3").style.width = st.energy + "%";
+  $("say").textContent = status();
+  $("sleep").textContent = st.sleeping ? "Bangun" : "Tidur";
+  if (st.joy >= 95 && !st.unlocked){ st.unlocked = true; openLetter(); }
+  $("letterBtn").style.display = st.unlocked ? "block" : "none";
+  save();
+}
+function hearts(n){ for(let i=0;i<n;i++) parts.push({t:"heart",x:8+Math.random()*10,y:6+Math.random()*3,l:10}); }
+
+function wake(){ if (st.sleeping){ st.sleeping = false; } }
+$("feed").onclick = () => { wake(); st.hunger = clamp(st.hunger+25); st.joy = clamp(st.joy+4); parts.push({t:"food",x:13,y:0,l:99}); say("Nyam nyam! Enak banget."); };
+$("play").onclick = () => { if (st.sleeping){ say("Shh, " + st.name + " lagi tidur."); return; } if (st.energy < 10){ say("Terlalu capek buat main."); return; } st.joy = clamp(st.joy+20); st.energy = clamp(st.energy-8); st.hunger = clamp(st.hunger-4); hearts(3); say("Yeay, main! Seru banget!"); };
+$("sleep").onclick = () => { st.sleeping = !st.sleeping; say(st.sleeping ? "Met bobo..." : "Hoaam, udah bangun."); };
+cv.onclick = () => { if (st.sleeping){ say("Zzz..."); return; } st.joy = clamp(st.joy+3); hearts(2); say(st.name + " suka dielus."); };
+
+function openLetter(){ $("letterTo").textContent = LETTER_TO; $("letterText").textContent = LETTER_TEXT; $("letterFrom").textContent = "- " + LETTER_FROM; $("letterBox").classList.add("on"); }
+$("letterBtn").onclick = openLetter;
+$("letterClose").onclick = () => $("letterBox").classList.remove("on");
+$("nameGo").onclick = () => { st.name = $("nameIn").value.trim() || "Mochi"; $("nameBox").classList.remove("on"); render(); };
+$("nameIn").addEventListener("keydown", e => { if (e.key==="Enter") $("nameGo").click(); });
+
+setInterval(() => {
+  f++; tick++;
+  parts.forEach(p => { if (p.t==="heart") p.y -= 0.5; else { p.y += 1; if (p.y >= 9){ p.l = 0; hearts(2); } } p.l--; });
+  parts = parts.filter(p => p.l > 0 && p.y > -4);
+  if (msgT > 0){ msgT--; if (msgT === 0) render(); }
+  if (tick % 16 === 0){
+    if (st.sleeping){ st.energy = clamp(st.energy+8); st.hunger = clamp(st.hunger-0.5); if (st.energy >= 100){ st.sleeping = false; say("Udah segar lagi!"); } }
+    else { st.hunger = clamp(st.hunger-2); st.joy = clamp(st.joy-1.5); st.energy = clamp(st.energy-1); }
+    render();
+  }
+  draw();
+}, 250);
+render(); draw();
+</script>
+</body>
+</html>
